@@ -1,0 +1,410 @@
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Variables ── */
+:root {
+  --bg:         #0a0f1a;
+  --board-bg:   #0d1520;
+  --grid-line:  #1e2d40;
+  --cell-bg:    #111827;
+  --cell-size:  72px;
+  --gap:        4px;
+  --font:       'Space Grotesk', 'Inter', sans-serif;
+}
+
+/* ── Base ── */
+body {
+  background: var(--bg);
+  /* Subtle deep-space radial glow behind the board */
+  background-image: radial-gradient(ellipse 80% 60% at 50% 40%, #0c1e38 0%, transparent 70%);
+  color: #e2e8f0;
+  font-family: var(--font);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* ── App shell ── */
+#app {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ── Header ── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 12px;
+  border-bottom: 1px solid #1a2535;
+}
+
+.logo {
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  background: linear-gradient(135deg, #60a5fa, #818cf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  /* Neon bloom behind the gradient text */
+  filter: drop-shadow(0 0 12px rgba(96,165,250,0.35));
+}
+
+#restart-btn {
+  background: transparent;
+  color: #4b6280;
+  border: 1px solid #1e2d40;
+  border-radius: 6px;
+  padding: 6px 16px;
+  font-family: var(--font);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: color 150ms, border-color 150ms;
+}
+#restart-btn:hover { color: #93c5fd; border-color: #3b82f6; }
+
+/* ── Layout ── */
+main {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+/* ── Board ── */
+#board-container {
+  flex-shrink: 0;
+  /* Subtle neon halo around the entire board */
+  filter: drop-shadow(0 0 28px rgba(30, 70, 160, 0.22));
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(7, var(--cell-size));
+  grid-template-rows:    repeat(7, var(--cell-size));
+  gap: var(--gap);
+  background: var(--grid-line);
+  border: var(--gap) solid var(--grid-line);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: opacity 500ms ease-out;
+}
+
+/* Board dims on game over */
+#board-container.game-over #board { opacity: 0.4; }
+
+.cell {
+  background: var(--cell-bg);
+  position: relative;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,0.55);
+}
+
+/* ── Tiles ── */
+.tile {
+  position: absolute;
+  inset: 3px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  user-select: none;
+  z-index: 1;
+  transition: box-shadow 120ms;
+}
+
+.tile.player { cursor: pointer; }
+.tile.ai     { cursor: default; }
+
+/* Player (Blue) — default for 128+ */
+.tile.player { background: #4f46e5; color: #fff; box-shadow: 0 0 14px rgba(79,70,229,0.55); }
+/* Specific value tiers override (higher specificity wins) */
+.tile.player[data-value="2"]  { background: #1e3a5f; color: #93c5fd; box-shadow: none; }
+.tile.player[data-value="4"]  { background: #1e4d6b; color: #7dd3fc; box-shadow: none; }
+.tile.player[data-value="8"]  { background: #155e75; color: #38bdf8; box-shadow: none; }
+.tile.player[data-value="16"] { background: #0e7490; color: #fff;    box-shadow: none; }
+.tile.player[data-value="32"] { background: #0369a1; color: #fff;    box-shadow: none; }
+.tile.player[data-value="64"] { background: #1d4ed8; color: #fff;    box-shadow: none; }
+
+/* AI (Red) — default for 16+ */
+.tile.ai { background: #b91c1c; color: #fff; }
+.tile.ai[data-value="2"] { background: #4c1d1d; color: #fca5a5; }
+.tile.ai[data-value="4"] { background: #7f1d1d; color: #f87171; }
+.tile.ai[data-value="8"] { background: #991b1b; color: #fca5a5; }
+
+/* Selectable hint (player's turn) */
+.tile.player.selectable:hover {
+  box-shadow: 0 0 0 2px rgba(147,197,253,0.6), 0 0 10px rgba(147,197,253,0.2);
+}
+
+/* Selected tile */
+.tile.selected {
+  box-shadow: 0 0 0 3px #fff, 0 0 18px rgba(255,255,255,0.45) !important;
+  z-index: 10;
+}
+
+/* Glossy top-left highlight on every tile */
+.tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: linear-gradient(145deg, rgba(255,255,255,0.1) 0%, transparent 55%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Tile value text */
+.tile-value {
+  line-height: 1;
+  pointer-events: none;
+  position: relative;  /* establishes stacking so z-index applies */
+  z-index: 1;
+}
+
+/* ── Merge animation ── */
+@keyframes mergePop {
+  0%   { transform: scale(1);    filter: brightness(1); }
+  40%  { transform: scale(1.28); filter: brightness(1.8); }
+  100% { transform: scale(1);    filter: brightness(1); }
+}
+.just-merged { animation: mergePop 260ms ease-out; }
+
+/* ── Spawn animation ── */
+@keyframes spawnPop {
+  0%   { transform: scale(0);    opacity: 0; }
+  60%  { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1);    opacity: 1; }
+}
+.just-spawned { animation: spawnPop 220ms ease-out; }
+
+/* ── Direction arrows (shown on selected tile) ── */
+.dir-arrow {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.22);
+  color: #fff;
+  cursor: pointer;
+  z-index: 2;
+  transition: background 100ms;
+}
+.dir-arrow:hover { background: rgba(255,255,255,0.4); }
+
+.dir-arrow.up    { top: 2px;    left: 50%; transform: translateX(-50%); }
+.dir-arrow.down  { bottom: 2px; left: 50%; transform: translateX(-50%); }
+.dir-arrow.left  { left: 2px;   top: 50%;  transform: translateY(-50%); }
+.dir-arrow.right { right: 2px;  top: 50%;  transform: translateY(-50%); }
+
+/* ── Controls hint ── */
+#controls-hint {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 0.7rem;
+  color: #2d4a6b;
+  letter-spacing: 0.03em;
+}
+
+/* ── Info Panel ── */
+#info-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 178px;
+  min-width: 178px;
+}
+
+.score-card {
+  background: var(--board-bg);
+  border: 1px solid var(--grid-line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  position: relative;   /* anchor for score-pop */
+}
+.player-card { border-left: 3px solid #3b82f6; }
+.ai-card     { border-left: 3px solid #ef4444; }
+
+/* AI thinking pulse */
+@keyframes pulseThinking {
+  0%, 100% { border-left-color: #ef4444; box-shadow: none; }
+  50%       { border-left-color: #f97316; box-shadow: -3px 0 14px rgba(249,115,22,0.45); }
+}
+.ai-card.thinking { animation: pulseThinking 900ms ease-in-out infinite; }
+
+/* Score pop — floats upward on merge */
+@keyframes scorePop {
+  0%   { transform: translateY(0);    opacity: 1; }
+  100% { transform: translateY(-40px); opacity: 0; }
+}
+.score-pop {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  pointer-events: none;
+  animation: scorePop 640ms ease-out forwards;
+  z-index: 10;
+}
+.score-pop.player { color: #93c5fd; }
+.score-pop.ai     { color: #fca5a5; }
+
+.player-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4b6280;
+  margin-bottom: 4px;
+}
+
+.score-value {
+  font-size: 2.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.player-card .score-value { color: #60a5fa; text-shadow: 0 0 18px rgba(96,165,250,0.45); }
+.ai-card     .score-value { color: #f87171; text-shadow: 0 0 18px rgba(248,113,113,0.45); }
+
+.info-section {
+  background: var(--board-bg);
+  border: 1px solid var(--grid-line);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+#turn-indicator {
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 5px;
+  transition: color 200ms;
+}
+#turn-indicator.skip-notice {
+  color: #fbbf24;
+  font-size: 0.78rem;
+}
+
+#move-counter {
+  font-size: 0.78rem;
+  color: #4b6280;
+}
+
+#move-log {
+  background: var(--board-bg);
+  border: 1px solid var(--grid-line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  flex: 1;
+}
+
+.log-title {
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #4b6280;
+  margin-bottom: 10px;
+}
+
+.log-entry {
+  font-size: 0.73rem;
+  padding: 3px 0;
+  border-bottom: 1px solid #111e2e;
+  line-height: 1.4;
+}
+.log-entry:last-child { border-bottom: none; }
+.log-entry.player { color: #7fb3e8; }
+.log-entry.ai     { color: #e88080; }
+
+/* ── Game Over Overlay ── */
+@keyframes overlayFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes cardSlideUp {
+  from { transform: translateY(28px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+#game-over-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10,15,26,0.85);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+#game-over-overlay.hidden { display: none; }
+#game-over-overlay:not(.hidden) { animation: overlayFadeIn 350ms ease-out; }
+
+.game-over-card {
+  background: #0d1520;
+  border: 1px solid #2d4a6b;
+  border-radius: 16px;
+  padding: 44px 52px;
+  text-align: center;
+  min-width: 280px;
+  box-shadow: 0 0 50px rgba(0,0,0,0.8);
+  animation: cardSlideUp 380ms ease-out both;
+}
+
+#game-over-title {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin-bottom: 24px;
+  background: linear-gradient(135deg, #60a5fa, #818cf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+#final-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 30px;
+}
+
+.final-score { font-size: 1.1rem; font-weight: 600; }
+.final-score.player { color: #60a5fa; }
+.final-score.ai     { color: #f87171; }
+
+#play-again-btn {
+  background: #1e3a5f;
+  color: #93c5fd;
+  border: 1px solid #2d5a8f;
+  border-radius: 8px;
+  padding: 10px 28px;
+  font-family: var(--font);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms;
+}
+#play-again-btn:hover { background: #2d4a6b; }
+
+/* ── Responsive sizing ── */
+/* Scale the cell size down so the full board fits without scrolling.
+   The JS animation reads --cell-size and --gap via getCellSize() to stay in sync. */
+@media (max-height: 700px) {
+  :root { --cell-size: 64px; }
+}
+@media (max-height: 620px) {
+  :root { --cell-size: 56px; --gap: 3px; }
+}
+@media (max-width: 760px) {
+  :root { --cell-size: 62px; }
+  main  { gap: 12px; }
+  #info-panel { width: 160px; min-width: 160px; }
+}

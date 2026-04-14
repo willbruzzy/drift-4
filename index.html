@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drift</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1 class="logo">DRIFT</h1>
+      <button id="restart-btn">Restart</button>
+    </header>
+
+    <main>
+      <div id="board-container">
+        <div id="board"></div>
+        <div id="controls-hint">Click a tile · WASD / ↑↓←→ to slide · Esc deselect</div>
+      </div>
+
+      <aside id="info-panel">
+        <div class="score-card player-card">
+          <div class="player-label">🔵 YOU</div>
+          <div class="score-value" id="player-score">0</div>
+        </div>
+
+        <div class="score-card ai-card">
+          <div class="player-label">🔴 AI</div>
+          <div class="score-value" id="ai-score">0</div>
+        </div>
+
+        <div class="info-section">
+          <div id="turn-indicator">Your Turn</div>
+          <div id="move-counter">Moves: 0</div>
+        </div>
+
+        <div id="move-log">
+          <div class="log-title">Move Log</div>
+          <div id="log-entries"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="game-over-overlay" class="hidden">
+    <div class="game-over-card">
+      <h2 id="game-over-title">Game Over</h2>
+      <div id="final-scores"></div>
+      <button id="play-again-btn">Play Again</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+  <script src="minimax.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
